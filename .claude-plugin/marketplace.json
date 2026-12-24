@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "lucas-claude-plugins",
+  "description": "Plugins do Claude Code generalizados a partir de fluxos pessoais: code review e abertura de PR no GitHub, wiki de notas no Obsidian, notas de estudo e roteamento de modelo e esforço.",
+  "owner": {
+    "name": "Lucas Magalhães"
+  },
+  "plugins": [
+    {
+      "name": "lucas-skills",
+      "source": "./plugins/lucas-skills",
+      "description": "Skills, agent e comandos para revisar e abrir PRs no GitHub, manter um vault Obsidian como LLM wiki, fazer notas de estudo e escolher modelo e esforço.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Lucas Magalhães"
+      },
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": ["code-review", "github", "pull-request", "obsidian", "second-brain", "study-notes", "pt-br"]
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+destino=""
+origem=""
+titulo=""
+descricao_arquivo=""
+rascunho=0
+simular=0
+revisores=()
+
+uso() {
+    cat <<'AJUDA'
+Uso: abrir-pr.sh --titulo "corrige o total do carrinho" --descricao-arquivo /tmp/descricao.md [opções]
+
+Abre uma pull request no GitHub usando apenas gh e git. A autenticação é a do
+gh (gh auth login); o script não lê nem guarda token.
+
+  --titulo TEXTO             Título da PR (obrigatório)
+  --descricao-arquivo ARQ    Arquivo Markdown com o corpo da PR (obrigatório)
+  --destino BRANCH           Branch de destino (padrão: a branch padrão do repositório)
+  --origem BRANCH            Branch de origem (padrão: a branch atual)
+  --revisor LOGIN            Revisor no GitHub (repetível)
+  --rascunho                 Abre como draft
+  --simular                  Faz as conferências e mostra o comando sem criar a PR
+  -h, --help                 Mostra esta ajuda
+AJUDA
+}
+
+valor() {
+    [[ $# -ge 2 && -n "$2" && "$2" != --* ]] || { echo "Erro: $1 precisa de um valor." >&2; exit 2; }
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --titulo|--descricao-arquivo|--destino|--origem|--revisor) valor "$@" ;;&
+        --titulo) titulo="$2"; shift 2 ;;
+        --descricao-arquivo) descricao_arquivo="$2"; shift 2 ;;
+        --destino) destino="$2"; shift 2 ;;
+        --origem) origem="$2"; shift 2 ;;
+        --revisor) revisores+=("$2"); shift 2 ;;
+        --rascunho) rascunho=1; shift ;;
+        --simular) simular=1; shift ;;
+        -h|--help) uso; exit 0 ;;
+        *) echo "Opção desconhecida: $1" >&2; uso >&2; exit 2 ;;
+    esac
+done
+
+[[ -n "$titulo" ]] || { echo "Erro: --titulo é obrigatório." >&2; exit 2; }
+[[ -n "$descricao_arquivo" && -f "$descricao_arquivo" ]] \
+    || { echo "Erro: --descricao-arquivo precisa apontar para um arquivo existente." >&2; exit 2; }
+
+command -v gh >/dev/null || { echo "Erro: gh não encontrado (https://cli.github.com)." >&2; exit 1; }
+gh auth status >/dev/null 2>&1 || { echo "Erro: gh não está autenticado. Rode: gh auth login" >&2; exit 1; }
+
+origem="${origem:-$(git rev-parse --abbrev-ref HEAD)}"
+destino="${destino:-$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)}"
+
+[[ "$origem" != "$destino" ]] || { echo "Erro: origem e destino são a mesma branch ($origem)." >&2; exit 1; }
+
+if ! git ls-remote --exit-code --heads origin "$origem" >/dev/null 2>&1; then
+    echo "Erro: a branch '$origem' não existe na origin. Faça o push antes de abrir a PR." >&2
+    exit 1
+fi
+
+git fetch -q origin "$destino" "$origem"
+
+local_sha="$(git rev-parse HEAD)"
+remoto_sha="$(git rev-parse "origin/$origem")"
+if [[ "$(git rev-parse --abbrev-ref HEAD)" == "$origem" && "$local_sha" != "$remoto_sha" ]]; then
+    echo "Aviso: a branch local difere da origin/$origem. Confira se o push está atualizado." >&2
+fi
+
+existente="$(gh pr list --head "$origem" --state open --json number,url -q '.[0] | select(.) | "#\(.number) \(.url)"')"
+if [[ -n "$existente" ]]; then
+    echo "Já existe PR aberta para '$origem': $existente" >&2
+    exit 1
+fi
+
+echo "Commits que entram (origin/$destino..origin/$origem):" >&2
+git log --oneline "origin/$destino..origin/$origem" >&2
+
+chaves="$(git log --format=%s "origin/$destino..origin/$origem" | grep -oE '^[A-Z][A-Z0-9]+-[0-9]+' | sort -u || true)"
+if [[ "$(printf '%s' "$chaves" | grep -c . || true)" -gt 1 ]]; then
+    echo "Aviso: os commits citam mais de uma chave de issue ($(printf '%s' "$chaves" | tr '\n' ' ')). A branch pode estar empilhada em outra ainda não mergeada." >&2
+fi
+
+comando=(gh pr create --base "$destino" --head "$origem" --title "$titulo" --body-file "$descricao_arquivo" --assignee "@me")
+[[ "$rascunho" -eq 1 ]] && comando+=(--draft)
+for revisor in "${revisores[@]+"${revisores[@]}"}"; do
+    comando+=(--reviewer "$revisor")
+done
+
+if [[ "$simular" -eq 1 ]]; then
+    printf 'Simulação. Comando que seria executado:\n' >&2
+    printf '%q ' "${comando[@]}"
+    printf '\n'
+    exit 0
+fi
+
+url="$("${comando[@]}")"
+numero="$(gh pr view "$url" --json number -q .number)"
+echo "PR #${numero} criada: ${url}"

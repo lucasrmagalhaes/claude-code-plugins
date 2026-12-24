@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validação dos manifestos e do plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: JSON dos manifestos
+        run: |
+          for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/skills/*/evals/*.json; do
+            python3 -m json.tool "$f" > /dev/null && echo "ok: $f"
+          done
+
+      - name: Frontmatter de skills, commands e agents
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/check-frontmatter.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar o Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Sintaxe e shellcheck dos scripts
+        run: |
+          mapfile -t scripts < <(git ls-files '*.sh')
+          for f in "${scripts[@]}"; do bash -n "$f" && echo "ok: $f"; done
+          shellcheck "${scripts[@]}"
+
+      - name: claude plugin validate --strict
+        env:
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude-config
+        run: |
+          claude --version
+          claude plugin validate --strict .
+          for dir in plugins/*/; do
+            claude plugin validate --strict "$dir"
+          done
+
+  privacy:
+    name: Varredura de termos proibidos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A lista de termos específicos fica no secret PRIVACY_SCAN_TERMS (um
+      # padrão ERE por linha), nunca no repositório. Em PR de fork o secret
+      # não chega, e a varredura roda só com os padrões genéricos. Sem o secret,
+      # o CI também roda só com os padrões genéricos; a lista privada é aplicada
+      # localmente antes de publicar.
+      - name: Varredura de privacidade (arquivos e histórico)
+        env:
+          PRIVACY_SCAN_TERMS: ${{ secrets.PRIVACY_SCAN_TERMS }}
+          PRIVACY_SCAN_REQUIRE_TERMS: '0'
+        run: bash scripts/privacy-scan.sh --historico

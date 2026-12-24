@@ -1,0 +1,23 @@
+{
+  "skill_name": "model-effort-router",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "preciso migrar umas 200 chamadas de uma lib de http antiga (axios velho) pro fetch nativo, espalhadas em uns 40 arquivos js. o padrão de troca é sempre o mesmo. qual modelo e quanto esforço uso pra isso? vale delegar?",
+      "expected_output": "Recomenda tier balanceado/rápido + esforço low, com delegação a subagents (1 por arquivo/lote) já que é mecânico e paralelizável. Justifica.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "tem um teste de integração que falha 1 em cada 5 execuções e ninguém sabe por quê. já olhei e não achei. qual o melhor modelo pra atacar isso e com qual esforço?",
+      "expected_output": "Recomenda tier frontier + esforço high/xhigh, inline, porque é depuração de causa desconhecida (raciocínio é o gargalo). Justifica.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "vou escrever uns testes unitários simples pra 3 funções de formatação de data (padStart, máscara, etc). nada complexo. modelo e esforço?",
+      "expected_output": "Recomenda tier balanceado (ou rápido) + esforço low/medium, inline. Justifica que é bem-especificado e de baixa dificuldade.",
+      "files": []
+    }
+  ]
+}
