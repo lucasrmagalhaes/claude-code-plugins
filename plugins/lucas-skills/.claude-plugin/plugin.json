@@ -1,0 +1,11 @@
+{
+  "name": "lucas-skills",
+  "version": "0.1.0",
+  "description": "Skills, agent e comandos para revisar e abrir PRs no GitHub, manter um vault Obsidian como LLM wiki, fazer notas de estudo e escolher modelo e esforço.",
+  "author": {
+    "name": "Lucas Magalhães"
+  },
+  "repository": "https://github.com/lucasrmagalhaes/claude-code-plugins",
+  "license": "MIT",
+  "keywords": ["code-review", "github", "pull-request", "obsidian", "second-brain", "study-notes", "pt-br"]
+}
