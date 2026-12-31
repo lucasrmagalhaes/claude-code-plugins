@@ -16,7 +16,11 @@ case "$1 $2" in
     "repo view") echo main ;;
     "pr list") printf '%s' "${GH_PR_ABERTA:-}" ;;
     "pr create") echo "https://github.com/acme/loja-web/pull/7" ;;
-    "pr view") echo "${GH_HEAD:-}" ;;
+    "pr view")
+        case "$*" in
+            *baseRefName*) echo "${GH_DESTINO-main}" ;;
+            *) echo "${GH_HEAD:-}" ;;
+        esac ;;
     "api "*)
         case "$*" in
             *"/files"*) printf '%s\n' "${GH_ARQUIVOS:-}" ;;

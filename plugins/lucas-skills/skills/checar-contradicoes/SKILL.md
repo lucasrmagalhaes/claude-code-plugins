@@ -49,7 +49,9 @@ corrija sem confirmar.
 
 1. **Assunto**: o usuário diz o tema, ou use um conflito da camada barata
    como ponto de partida.
-2. **Candidatas**: `indice.md`, busca por termos (`grep -ril`), busca
+2. **Candidatas**: `indice.md`, busca por termos gravados num arquivo
+   temporário, um por linha, sem linha vazia
+   (`grep -ril -F -f '<arquivo do termo>' --include='*.md' .`), busca
    semântica se existir, e notas que se ligam entre si. No máximo umas 10
    notas por rodada.
 3. **Extração**: leia e extraia afirmações verificáveis (números, datas,

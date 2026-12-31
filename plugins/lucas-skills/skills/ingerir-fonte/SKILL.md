@@ -65,7 +65,9 @@ Leia o bruto e diga ao usuário, em poucas linhas, o que ele traz de novo e
 onde se encaixa. Procure antes o que já existe:
 
 - o `indice.md` (leia primeiro);
-- busca por título e termos (`grep -ril "termo" --include='*.md' .`), nunca
+- busca por título e termos, com um termo por linha, sem linha vazia, num
+  arquivo temporário gravado com a ferramenta de escrita
+  (`grep -ril -F -f '<arquivo do termo>' --include='*.md' .`), nunca
   leitura do vault inteiro;
 - busca semântica, se o vault tiver uma.
 
