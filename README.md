@@ -115,15 +115,32 @@ O plugin não tem hooks nem servidores MCP e não pré-autoriza ferramentas: cad
 comando passa pelas permissões da sua sessão. Os "só com o seu ok" são
 instruções para o Claude, não uma trava técnica.
 
-Se você usa um modo que não pergunta e quer uma trava, negue os comandos no seu
-`settings.json`. A regra vale para o comando escrito nessa ordem, então ela
-reduz o risco, mas não cobre toda variação:
+Se você usa um modo que não pergunta e quer uma trava contra merge, aprovação e
+push forçado, negue os comandos no seu `settings.json`:
 
 ```json
 {
-  "permissions": { "deny": ["Bash(gh pr merge *)", "Bash(gh pr review *)", "Bash(git push --force *)"] }
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh api *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)"
+    ]
+  }
 }
 ```
+
+- **Por que `gh api`:** é por ele que a `revisar-pr` aprova a PR e publica
+  comentário inline. Negar só `gh pr review` deixaria esse caminho aberto.
+- **O custo:** `gh api` também serve para ler. Com a regra, a skill não lê os
+  comentários inline nem as regras da branch, e você aprova e faz o merge pelo
+  site. Diff, descrição e comentários gerais continuam funcionando.
+- **O que escapa:** a regra compara o texto do comando. `git push origin main
+  --force`, `git push origin +main` e `git -C pasta push -f` não casam, e
+  `gh pr comment` continua liberado. Ela reduz o risco, não o elimina: proteja a
+  branch principal também no GitHub.
 
 ## Skills
 

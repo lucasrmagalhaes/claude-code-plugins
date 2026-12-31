@@ -117,15 +117,32 @@ The plugin has no hooks or MCP servers and pre-approves no tools: every command
 goes through your session's permissions. "Only with your approval" is an
 instruction to Claude, not a technical lock.
 
-If you use a mode that does not ask and want a lock, deny the commands in your
-`settings.json`. A rule matches the command written in that order, so it lowers
-the risk but does not cover every variation:
+If you use a mode that does not ask and want a lock against merges, approvals and
+force pushes, deny the commands in your `settings.json`:
 
 ```json
 {
-  "permissions": { "deny": ["Bash(gh pr merge *)", "Bash(gh pr review *)", "Bash(git push --force *)"] }
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh api *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)"
+    ]
+  }
 }
 ```
+
+- **Why `gh api`:** it is how `revisar-pr` approves the PR and posts inline
+  comments. Denying only `gh pr review` would leave that path open.
+- **The cost:** `gh api` is also used for reading. With the rule, the skill cannot
+  read inline comments or branch rules, and you approve and merge on the
+  website. Diff, description and general comments keep working.
+- **What slips through:** the rule compares the command text. `git push origin main
+  --force`, `git push origin +main` and `git -C folder push -f` do not match, and
+  `gh pr comment` stays allowed. It lowers the risk, it does not remove it: also
+  protect the main branch on GitHub.
 
 ## Skills
 
