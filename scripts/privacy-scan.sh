@@ -68,10 +68,12 @@ if [[ "$qtd_privados" -eq 0 ]]; then
     echo "::warning::Sem lista privada de termos: só os padrões genéricos serão verificados." >&2
 fi
 
-mapfile -t arquivos < <(
-    git ls-files --cached --others --exclude-standard \
-        | grep -v -x -F -e "$este_arquivo" -e "$arquivo_termos" \
-        | while IFS= read -r f; do [[ -f "$f" ]] && printf '%s\n' "$f"; done
+# -z: sem ele o git põe aspas em nomes com acento, e o arquivo ficaria de fora.
+mapfile -d '' -t arquivos < <(
+    git ls-files -z --cached --others --exclude-standard \
+        | while IFS= read -r -d '' f; do
+            [[ "$f" == "$este_arquivo" || "$f" == "$arquivo_termos" || ! -f "$f" ]] || printf '%s\0' "$f"
+        done
 )
 
 if [[ "${#arquivos[@]}" -eq 0 ]]; then
@@ -84,22 +86,33 @@ if [[ "$historico" -eq 1 ]]; then
     alvo_hist="$(mktemp)"
     trap 'rm -f "$alvo_hist"' EXIT
     # Mensagens, autores e diffs de todos os commits, sem o próprio script.
-    git log -p --all --format='commit %H%nAuthor: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' \
+    # Sem os sinais + e - do diff: "+@modulo.nome" passaria por e-mail.
+    git log -p --all --output-indicator-new=' ' --output-indicator-old=' ' --format='commit %H%nAuthor: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' \
         -- . ":(exclude)$este_arquivo" > "$alvo_hist"
 fi
 
 falhas=0
 procurar() {
-    local nome="$1" modo="$2" padrao="$3" achados
-    local opcoes=(-n -I -E -H)
+    local nome="$1" modo="$2" padrao="$3" achados situacao=0
+    local opcoes=(-n -E -H)
     [[ "$modo" == "i" ]] && opcoes+=(-i)
-    if achados="$(grep "${opcoes[@]}" -e "$padrao" -- "${arquivos[@]}")"; then
+    # O grep sai com 2 quando o padrão é inválido: isso não é "nada encontrado".
+    # A mensagem dele fica de fora para não expor um termo privado no log.
+    achados="$(grep -I "${opcoes[@]}" -e "$padrao" -- "${arquivos[@]}" 2>/dev/null)" || situacao=$?
+    if [[ "$situacao" -gt 1 ]]; then
+        echo "::error::Varredura de privacidade: ${nome} não pôde ser verificado (padrão ERE inválido ou arquivo ilegível)"
+        falhas=$((falhas + 1))
+        return
+    fi
+    if [[ "$situacao" -eq 0 ]]; then
         echo "::error::Varredura de privacidade: ${nome}"
         printf '%s\n' "$achados" | cut -c1-200
         falhas=$((falhas + 1))
     fi
-    if [[ -n "$alvo_hist" ]] && achados="$(grep "${opcoes[@]}" -e "$padrao" -- "$alvo_hist" \
-            | grep -v -i -E 'users\.noreply\.github\.com|noreply@anthropic\.com')"; then
+    # -a: um byte nulo num único diff faria o grep tratar o histórico inteiro
+    # como binário e pular tudo.
+    if [[ -n "$alvo_hist" ]] && achados="$(grep -a "${opcoes[@]}" -e "$padrao" -- "$alvo_hist" \
+            | tr -d '\000' | grep -a -v -i -E 'users\.noreply\.github\.com|noreply@anthropic\.com')"; then
         echo "::error::Varredura de privacidade (histórico do git): ${nome}"
         printf '%s\n' "$achados" | sed "s|^$alvo_hist:|historico:|" | cut -c1-200
         falhas=$((falhas + 1))

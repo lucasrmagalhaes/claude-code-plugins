@@ -32,15 +32,115 @@ claude plugin marketplace add lucasrmagalhaes/claude-code-plugins
 claude plugin install lucas-skills@lucas-claude-plugins
 ```
 
-Nas versões do CLI que têm a opção `--marketplace`, dá para fazer num passo
-só: `claude plugin install lucas-skills --marketplace lucasrmagalhaes/claude-code-plugins`.
+A partir da versão 2.1.292 do Claude Code, dá para fazer num passo só:
+`claude plugin install lucas-skills --marketplace lucasrmagalhaes/claude-code-plugins`.
 
-Reinicie a sessão depois de instalar. As skills, o agent e os comandos ficam
+Se instalou pelo terminal, abra uma sessão nova ou rode `/reload-plugins` na que
+está aberta. As skills, o agent e os comandos ficam
 com o prefixo do plugin, por exemplo `/lucas-skills:revisar-pr`.
 
 Requisitos: as skills de PR usam o [GitHub CLI](https://cli.github.com)
 (`gh`) autenticado e o `git`. As de vault esperam que a sessão esteja aberta
 na raiz do vault.
+
+Para receber uma versão nova (a atualização automática vem desligada em
+marketplaces de terceiros) e para remover:
+
+```bash
+claude plugin marketplace update lucas-claude-plugins
+claude plugin update lucas-skills@lucas-claude-plugins
+claude plugin uninstall lucas-skills@lucas-claude-plugins
+```
+
+## Exemplo de uso do lucas-skills
+
+Você está na branch `entrega`, já publicada, e pede ao Claude Code:
+
+```text
+/lucas-skills:abrir-pr
+```
+
+A skill escreve título e descrição, simula com o script do plugin e só cria a
+PR depois do seu "pode". A simulação:
+
+```bash
+bash abrir-pr.sh --titulo "corrige o total do carrinho" --descricao-arquivo descricao.md --simular
+```
+
+```text
+Commits que entram (origin/main..origin/entrega):
+<commit> corrige o total do carrinho
+Simulação. Comando que seria executado:
+gh pr create --base main --head entrega --title corrige\ o\ total\ do\ carrinho --body-file descricao.md --assignee @me
+```
+
+Esta é a saída real do script num repositório de teste, com o `gh` simulado; só
+o hash virou `<commit>`. O teste `tests/test_abrir_pr.py` confere que ela
+continua igual.
+
+Outro exemplo, este **ilustrativo** (o formato é o da skill, o conteúdo é
+inventado e não veio de uma execução):
+
+```text
+/lucas-skills:revisar-pr https://github.com/acme/loja-web/pull/123
+```
+
+```text
+PR #123 "Desconto no carrinho", de ana, desconto -> main, commit 1a2b3c4d5e6f
+Recomendação: não aprovar (1 bloqueador)
+P0: nenhum
+P1: app/Cart.php:48 cobra o desconto duas vezes quando há cupom.
+    Reprodução: carrinho de 100,00 com cupom de 10% fecha em 81,00.
+P2: nenhum
+P3: nenhum
+Limites: os testes não rodaram, porque a PR vem de um fork.
+Nada foi publicado. Posso comentar o P1 na linha 48?
+```
+
+## O que cada item pode fazer
+
+| Item | Lê | Grava na máquina | Envia para fora |
+|---|---|---|---|
+| `revisar-pr`, agent `revisor-pr` | PR e repositório pelo `gh` | clone numa pasta temporária | a skill, só com o seu ok: comentário, aprovação ou merge; o agent, nada |
+| `abrir-pr` | commits, PRs e regras do repositório | título e descrição em arquivos temporários | com o seu ok: push e abertura da PR |
+| `ingerir-fonte` | a fonte indicada e o vault | `Bruto/`, síntese, índice e log | nada |
+| `manter-wiki` | o vault | log; correções, depois do seu ok | nada |
+| `checar-contradicoes` | o vault | tabela de contradições e log; correções, com o seu ok | nada |
+| `notas-de-estudo` | a obra, no navegador em que você entrou | notas, índice e flashcards no vault | nada |
+| `model-effort-router` | só o seu pedido | nada | nada |
+
+Nas skills de vault, commit e push acontecem só se você pedir.
+
+O plugin não tem hooks nem servidores MCP e não pré-autoriza ferramentas: cada
+comando passa pelas permissões da sua sessão. Os "só com o seu ok" são
+instruções para o Claude, não uma trava técnica.
+
+Se você usa um modo que não pergunta e quer uma trava contra merge, aprovação e
+push forçado, negue os comandos no seu `settings.json`:
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh api *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)"
+    ]
+  }
+}
+```
+
+- **Por que `gh api`:** é por ele que a `revisar-pr` aprova a PR e publica
+  comentário inline. Negar só `gh pr review` deixaria esse caminho aberto.
+- **O custo:** `gh api` também serve para ler. Com a regra, a skill não lê os
+  comentários inline nem as regras da branch, e você aprova e faz o merge pelo
+  site. Diff, descrição e comentários gerais continuam funcionando.
+- **O que escapa:** a regra compara o texto do comando. `git push origin main
+  --force`, `git push origin +main` e `git -C pasta push -f` não casam, e
+  `gh pr comment` continua liberado. Ela reduz o risco, não o elimina: proteja a
+  branch principal também no GitHub.
 
 ## Skills
 
@@ -58,7 +158,7 @@ na raiz do vault.
 
 | Agent | O que faz |
 |---|---|
-| `revisor-pr` | Investigação somente leitura de uma PR: devolve o relatório e rascunhos, sem comentar, aprovar nem fazer merge. |
+| `revisor-pr` | Investigação de uma PR instruída a só ler: devolve o relatório e rascunhos, sem comentar, aprovar nem fazer merge. Tem acesso ao Bash, então a garantia é a das suas permissões. |
 
 ## Comandos
 
@@ -104,7 +204,17 @@ claude plugin validate --strict plugins/lucas-skills
 bash scripts/privacy-scan.sh --historico
 python3 scripts/check-frontmatter.py
 shellcheck $(git ls-files '*.sh')
+python3 -m unittest discover -s tests -t .
 ```
+
+Os testes não usam rede nem IA: criam repositórios git temporários e um `gh`
+simulado. Precisam de Python 3 com `pyyaml`, `git`, `bash` 4.4 ou mais novo e
+`jq`.
+Para rodar em partes: `python3 -m unittest tests.test_abrir_pr` (e
+`tests.test_trechos`, `tests.test_scripts`, `tests.test_manifestos`).
+
+Mudou o plugin? Aumente `version` no `plugin.json` e no `marketplace.json`: sem
+isso, quem já instalou não recebe a mudança.
 
 ## Licença
 

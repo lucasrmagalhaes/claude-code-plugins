@@ -86,7 +86,10 @@ conceitos em `Conceitos/`, mapas de conteúdo em `MOCs/`.
 1. Se o vault é repositório git: `git pull --ff-only` e `git status`. Árvore
    suja de outra tarefa fica como está.
 2. Procure o título no vault (por título e por palavras do subtítulo) e, se
-   houver git, em `git log --all --oneline -i --grep "<título>"`.
+   houver git, no histórico. O título vem da página: grave-o num arquivo
+   temporário com a ferramenta de escrita e use
+   `git log --all --oneline -i -F --grep="$(cat '<arquivo do título>')"`, para o
+   shell não interpretar aspas nem `$(...)`.
    - **Já existe índice com tabela de cobertura**: é retomada. Comece pelo
      primeiro item pendente ou parcial.
    - **Outra sessão está com o título** (commit recente, índice "em
