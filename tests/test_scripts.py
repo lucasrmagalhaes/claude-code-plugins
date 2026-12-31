@@ -59,6 +59,18 @@ class Varredura(ComRepositorio):
         self.assertEqual(r.returncode, 1)
         self.assertIn(EMAIL, r.stdout)
 
+    def test_historico_com_byte_nulo_continua_sendo_lido(self):
+        self.commit(EMAIL, arquivo="b.txt")
+        self.git("rm", "-q", "b.txt")
+        self.git("commit", "-q", "-m", "sai")
+        # O git só procura o byte nulo nos primeiros 8.000 bytes: depois disso, o diff sai como texto.
+        (self.repo / "c.txt").write_bytes(b"linha\n" * 2000 + b"\0\n")
+        self.git("add", "c.txt")
+        self.git("commit", "-q", "-m", "byte nulo")
+        r = self.varrer("--historico")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(EMAIL, r.stdout)
+
     def test_historico_nao_confunde_decorator_com_email(self):
         # No diff, o sinal de + antes do arroba faria a linha parecer um e-mail.
         self.commit("@modulo.nome", arquivo="b.py")
