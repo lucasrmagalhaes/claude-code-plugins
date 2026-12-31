@@ -38,7 +38,7 @@ class ComRepositorio(unittest.TestCase):
         gh.write_text(GH_SIMULADO, encoding="utf-8")
         gh.chmod(0o755)
         self.log = self.tmp / "gh.log"
-        email = "teste" + "@" + "exemplo.invalid"
+        email = "teste" + "@" + "users.noreply.github.com"  # a varredura aceita
         self.env = {
             "PATH": f"{self.tmp / 'bin'}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(self.tmp),

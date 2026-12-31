@@ -86,7 +86,8 @@ if [[ "$historico" -eq 1 ]]; then
     alvo_hist="$(mktemp)"
     trap 'rm -f "$alvo_hist"' EXIT
     # Mensagens, autores e diffs de todos os commits, sem o próprio script.
-    git log -p --all --format='commit %H%nAuthor: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' \
+    # Sem os sinais + e - do diff: "+@modulo.nome" passaria por e-mail.
+    git log -p --all --output-indicator-new=' ' --output-indicator-old=' ' --format='commit %H%nAuthor: %an <%ae>%nCommitter: %cn <%ce>%n%n%B' \
         -- . ":(exclude)$este_arquivo" > "$alvo_hist"
 fi
 

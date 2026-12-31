@@ -55,7 +55,15 @@ class Varredura(ComRepositorio):
         self.git("rm", "-q", "b.txt")
         self.git("commit", "-q", "-m", "sai")
         self.assertEqual(self.varrer().returncode, 0)
-        self.assertEqual(self.varrer("--historico").returncode, 1)
+        r = self.varrer("--historico")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(EMAIL, r.stdout)
+
+    def test_historico_nao_confunde_decorator_com_email(self):
+        # No diff, o sinal de + antes do arroba faria a linha parecer um e-mail.
+        self.commit("@modulo.nome", arquivo="b.py")
+        r = self.varrer("--historico")
+        self.assertEqual(r.returncode, 0, r.stdout)
 
 
 @unittest.skipUnless(shutil.which("jq"), "jq não instalado")
