@@ -111,6 +111,8 @@ Nada foi publicado. Posso comentar o P1 na linha 48?
 | `notas-de-estudo` | the work, in the browser you logged into | notes, index and flashcards in the vault | nothing |
 | `model-effort-router` | only your request | nothing | nothing |
 
+In the vault skills, commit and push only happen if you ask.
+
 The plugin has no hooks or MCP servers and pre-approves no tools: every command
 goes through your session's permissions. "Only with your approval" is an
 instruction to Claude, not a technical lock.

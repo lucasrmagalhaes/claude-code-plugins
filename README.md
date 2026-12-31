@@ -109,6 +109,8 @@ Nada foi publicado. Posso comentar o P1 na linha 48?
 | `notas-de-estudo` | a obra, no navegador em que você entrou | notas, índice e flashcards no vault | nada |
 | `model-effort-router` | só o seu pedido | nada | nada |
 
+Nas skills de vault, commit e push acontecem só se você pedir.
+
 O plugin não tem hooks nem servidores MCP e não pré-autoriza ferramentas: cada
 comando passa pelas permissões da sua sessão. Os "só com o seu ok" são
 instruções para o Claude, não uma trava técnica.
