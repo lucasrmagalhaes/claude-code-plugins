@@ -18,12 +18,13 @@ tarefa.
 
 - Skills: `revisar-pr`, `abrir-pr`, `ingerir-fonte`, `manter-wiki`,
   `checar-contradicoes`, `notas-de-estudo`, `model-effort-router`.
-- Agent: `revisor-pr` (somente leitura).
+- Agent: `revisor-pr` (instruído a só ler; tem acesso ao Bash).
 - Comandos: `/lucas-skills:ingerir`, `/lucas-skills:lint-wiki`,
   `/lucas-skills:contradicoes`.
 
 Requisitos: `gh` autenticado e `git` para as skills de PR; sessão aberta na
 raiz do vault para as skills de notas.
 
-Veja o [README do repositório](../../README.md) para a descrição de cada item.
+Veja o [README do repositório](../../README.md) para a descrição de cada item,
+um exemplo com saída e o que cada um pode ler, gravar e enviar.
 Licença MIT.

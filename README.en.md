@@ -34,15 +34,96 @@ claude plugin marketplace add lucasrmagalhaes/claude-code-plugins
 claude plugin install lucas-skills@lucas-claude-plugins
 ```
 
-CLI versions that support `--marketplace` can do it in one step:
+From Claude Code 2.1.292 on, you can do it in one step:
 `claude plugin install lucas-skills --marketplace lucasrmagalhaes/claude-code-plugins`.
 
-Restart the session after installing. Skills, the agent and commands are
+If you installed from the terminal, start a new session or run `/reload-plugins`
+in the open one. Skills, the agent and commands are
 namespaced with the plugin name, e.g. `/lucas-skills:revisar-pr`.
 
 Requirements: the PR skills use an authenticated
 [GitHub CLI](https://cli.github.com) (`gh`) and `git`. The vault skills
 expect the session to be opened at the vault root.
+
+To get a new version (auto-update is off by default for third-party
+marketplaces) and to uninstall:
+
+```bash
+claude plugin marketplace update lucas-claude-plugins
+claude plugin update lucas-skills@lucas-claude-plugins
+claude plugin uninstall lucas-skills@lucas-claude-plugins
+```
+
+## lucas-skills usage example
+
+You are on the already pushed `entrega` branch and ask Claude Code:
+
+```text
+/lucas-skills:abrir-pr
+```
+
+The skill writes the title and description, does a dry run with the plugin's
+script and only creates the PR after your approval. The dry run:
+
+```bash
+bash abrir-pr.sh --titulo "corrige o total do carrinho" --descricao-arquivo descricao.md --simular
+```
+
+```text
+Commits que entram (origin/main..origin/entrega):
+<commit> corrige o total do carrinho
+Simulação. Comando que seria executado:
+gh pr create --base main --head entrega --title corrige\ o\ total\ do\ carrinho --body-file descricao.md --assignee @me
+```
+
+This is the script's real output in a test repository with a simulated `gh`;
+only the hash became `<commit>`. `tests/test_abrir_pr.py` checks that it stays
+the same.
+
+Another example, this one **illustrative** (the format is the skill's, the
+content is made up and did not come from a run):
+
+```text
+/lucas-skills:revisar-pr https://github.com/acme/loja-web/pull/123
+```
+
+```text
+PR #123 "Desconto no carrinho", de ana, desconto -> main, commit 1a2b3c4d5e6f
+Recomendação: não aprovar (1 bloqueador)
+P0: nenhum
+P1: app/Cart.php:48 cobra o desconto duas vezes quando há cupom.
+    Reprodução: carrinho de 100,00 com cupom de 10% fecha em 81,00.
+P2: nenhum
+P3: nenhum
+Limites: os testes não rodaram, porque a PR vem de um fork.
+Nada foi publicado. Posso comentar o P1 na linha 48?
+```
+
+## What each item can do
+
+| Item | Reads | Writes locally | Sends out |
+|---|---|---|---|
+| `revisar-pr`, `revisor-pr` agent | PR and repository through `gh` | clone in a temporary folder | the skill, only with your approval: comment, approval or merge; the agent, nothing |
+| `abrir-pr` | the repository's commits, PRs and rules | title and description in temporary files | with your approval: push and PR creation |
+| `ingerir-fonte` | the given source and the vault | `Bruto/`, synthesis, index and log | nothing |
+| `manter-wiki` | the vault | log; fixes, after your approval | nothing |
+| `checar-contradicoes` | the vault | contradiction table and log; fixes, with your approval | nothing |
+| `notas-de-estudo` | the work, in the browser you logged into | notes, index and flashcards in the vault | nothing |
+| `model-effort-router` | only your request | nothing | nothing |
+
+The plugin has no hooks or MCP servers and pre-approves no tools: every command
+goes through your session's permissions. "Only with your approval" is an
+instruction to Claude, not a technical lock.
+
+If you use a mode that does not ask and want a lock, deny the commands in your
+`settings.json`. A rule matches the command written in that order, so it lowers
+the risk but does not cover every variation:
+
+```json
+{
+  "permissions": { "deny": ["Bash(gh pr merge *)", "Bash(gh pr review *)", "Bash(git push --force *)"] }
+}
+```
 
 ## Skills
 
@@ -60,7 +141,7 @@ expect the session to be opened at the vault root.
 
 | Agent | What it does |
 |---|---|
-| `revisor-pr` | Read-only PR investigation: returns the report and drafts, never comments, approves or merges. |
+| `revisor-pr` | PR investigation instructed to only read: returns the report and drafts, without commenting, approving or merging. It has Bash access, so the guarantee is your permissions. |
 
 ## Commands
 
@@ -106,7 +187,15 @@ claude plugin validate --strict plugins/lucas-skills
 bash scripts/privacy-scan.sh --historico
 python3 scripts/check-frontmatter.py
 shellcheck $(git ls-files '*.sh')
+python3 -m unittest discover -s tests -t .
 ```
+
+The tests use no network and no AI: they create temporary git repositories and
+a simulated `gh`. They need Python 3 with `pyyaml`, `git`, `bash` 4.4 or newer
+and `jq`.
+
+Changed the plugin? Bump `version` in `plugin.json` and `marketplace.json`:
+otherwise existing users do not get the change.
 
 ## License
 
